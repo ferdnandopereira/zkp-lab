@@ -20,7 +20,7 @@ contract Sistema_Votacao{
     address public admin;
 
     /// Verifier contrato (deve ser deployado e configurado com o verifier gerado pelo sistema de prova backend escolhido)
-    IVerifier public verifier;
+    IVerifier public immutable verifier;
 
     // Estrutura para armezenar os canditatos
     struct Candidato {
@@ -62,10 +62,9 @@ contract Sistema_Votacao{
     }
 
     constructor(address _verifier){
-        admin = msg.sender;
-        if(_verifier != address(0)){
-            verifier = IVerifier(_verifier);
-        }
+        require(_verifier != address(0),"Verificador invalido");
+        verifier = IVerifier(_verifier);          
+        
     }
     /**
      * @notice Adiciona um candidato a uma sessao especifica
@@ -126,17 +125,16 @@ contract Sistema_Votacao{
         // rejeita se o prover (provador) reinvidicar a raiz diferente
         bytes32 storedRoot = merkleRootPorSessao[sessao];
         require(storedRoot != bytes32(0), "Sessao nao registrada."); // nenhuma raiz definida
-        require(storedRoot == merkleRoot, "Incompatibilidade da raiz merkle.");
-
         // Previne voto duplo: nullifier(anulador) deve ser usado
-        require(!usedNullifier[nullifier], "Voto ja realizado (Nullifier usado).");
+        require(!usedNullfier[nullifier], "Nullifier ja utilizado");
+        
 
         //** *OBS IMPORTANTE: A ordem dos sinais publico deve ser identica a ordem de no Noir (main.nr) */
         // Cria matriz de sinais publicos para enviar ao verificador
         // A ordem deve corresponder as saidas publicas do circuito
 
         // Converte bytes32 em uint256 para os sinais publicos do verificador
-        bytes32[] memory publicSignals = new bytes32[](4);
+        bytes32[] memory publicSignals = new bytes32[](5);
 
         publicSignals[0] = merkleRoot;
         publicSignals[1] = bytes32(nullifier);
@@ -157,7 +155,7 @@ contract Sistema_Votacao{
 
         candidatosPorSessao[sessao][candidatoIdUint].totalVotos++;
 
-        // Armeza o votoCommit para a sessao permitir a contagem posterior
+        // Armazena o votoCommit para a sessao permitir a contagem posterior
         votoPorSessao[sessao].push(votoCommit);
 
         // Emite evento de voto submetido (sem dados que possam comprometer o anonimato)
